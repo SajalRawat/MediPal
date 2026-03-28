@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Heart, Mail, Phone, ArrowRight, Loader2 } from "lucide-react";
+import { createClient } from "@/lib/supabase";
 
 export default function SignupPage() {
   const [method, setMethod] = useState<"email" | "phone">("phone");
@@ -10,24 +11,43 @@ export default function SignupPage() {
   const [otpSent, setOtpSent] = useState(false);
   const [otp, setOtp] = useState("");
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const supabase = createClient();
 
   const handleSendOTP = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
-    // TODO: Call supabase.auth.signInWithOtp({ phone/email })
-    await new Promise((r) => setTimeout(r, 1000));
-    setOtpSent(true);
-    setLoading(false);
+    setError(null);
+    try {
+      const opts = method === "phone"
+        ? { phone: value }
+        : { email: value };
+      const { error: otpError } = await supabase.auth.signInWithOtp(opts);
+      if (otpError) throw otpError;
+      setOtpSent(true);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Failed to send OTP");
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleVerifyOTP = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
-    // TODO: Call supabase.auth.verifyOtp({ ... })
-    await new Promise((r) => setTimeout(r, 1000));
-    setLoading(false);
-    // After verification, redirect to /onboarding
-    window.location.href = "/onboarding";
+    setError(null);
+    try {
+      const opts = method === "phone"
+        ? { phone: value, token: otp, type: "sms" as const }
+        : { email: value, token: otp, type: "email" as const };
+      const { error: verifyError } = await supabase.auth.verifyOtp(opts);
+      if (verifyError) throw verifyError;
+      window.location.href = "/onboarding";
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Invalid OTP");
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (

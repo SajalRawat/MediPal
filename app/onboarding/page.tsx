@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Heart, ArrowRight, ArrowLeft, Loader2, Check } from "lucide-react";
+import { createClient } from "@/lib/supabase";
 
 const STEPS = [
   { title: "Basic Info", fields: ["name", "age", "sex"] },
@@ -33,15 +34,43 @@ export default function OnboardingPage() {
     preferred_language: "hi",
   });
 
+  const supabase = createClient();
+
   const update = (key: string, val: string) =>
     setForm((prev) => ({ ...prev, [key]: val }));
 
   const handleSubmit = async () => {
     setLoading(true);
-    // TODO: Save to Supabase profiles table
-    await new Promise((r) => setTimeout(r, 1200));
-    setLoading(false);
-    window.location.href = "/";
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) throw new Error("Not authenticated");
+
+      const { error } = await supabase
+        .from("profiles")
+        .update({
+          name: form.name,
+          age: form.age ? parseInt(form.age) : null,
+          sex: form.sex || null,
+          weight_kg: form.weight_kg ? parseFloat(form.weight_kg) : null,
+          height_cm: form.height_cm ? parseFloat(form.height_cm) : null,
+          blood_group: form.blood_group || null,
+          allergies: form.allergies,
+          medications: form.medications,
+          surgeries: form.surgeries,
+          phone_number: form.phone_number,
+          preferred_language: form.preferred_language,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", user.id);
+
+      if (error) throw error;
+      window.location.href = "/";
+    } catch (err) {
+      console.error("Profile save error:", err);
+      alert("Failed to save profile. Please try again.");
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (

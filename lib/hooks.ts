@@ -2,28 +2,17 @@
 
 import { useEffect, useState } from "react";
 import { createClient } from "./supabase";
+import type { Profile } from "./database.types";
 
-export type UserProfile = {
-  id: string;
-  name: string;
-  age: number;
-  weight_kg: number;
-  height_cm: number;
-  sex: string;
-  blood_group: string;
-  allergies: string;
-  medications: string;
-  surgeries: string;
-  phone_number: string;
-  preferred_language: string;
-};
+// Re-export for convenience
+export type { Profile as UserProfile };
 
 /**
  * Fetches the currently authenticated user's profile from the `profiles` table.
  * Every feature in the app can call this hook without re-implementing the fetch.
  */
 export function useProfile() {
-  const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
   const supabase = createClient();
 
@@ -37,12 +26,16 @@ export function useProfile() {
           setLoading(false);
           return;
         }
-        const { data } = await supabase
+        const { data, error } = await supabase
           .from("profiles")
           .select("*")
           .eq("id", user.id)
           .single();
-        if (data) setProfile(data as UserProfile);
+        
+        if (error) {
+          console.error("Profile fetch error:", error);
+        }
+        if (data) setProfile(data);
       } catch (err) {
         console.error("Failed to load profile:", err);
       } finally {
@@ -53,4 +46,24 @@ export function useProfile() {
   }, []);
 
   return { profile, loading };
+}
+
+/**
+ * Returns the current Supabase user (lightweight, no profile data).
+ */
+export function useUser() {
+  const [userId, setUserId] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const supabase = createClient();
+
+  useEffect(() => {
+    async function load() {
+      const { data: { user } } = await supabase.auth.getUser();
+      setUserId(user?.id ?? null);
+      setLoading(false);
+    }
+    load();
+  }, []);
+
+  return { userId, loading };
 }
